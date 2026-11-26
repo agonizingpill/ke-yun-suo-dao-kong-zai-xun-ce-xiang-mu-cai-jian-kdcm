@@ -5,7 +5,7 @@ from .auth import Current, Db, Technician
 from .constants import Shift
 from .run_models import WatchRun
 from .run_schema import RunEntry
-from .run_service import normalize_run, record_run
+from .run_service import normalize_runs, record_run
 
 router = APIRouter(prefix="/runs", tags=["班次记录"])
 
@@ -17,9 +17,9 @@ def runs(db: Db, _operator: Current, series_id: int | None = None, shift: Shift 
         query = query.where(WatchRun.series_id == series_id)
     if shift:
         query = query.where(WatchRun.shift == shift)
-    return [normalize_run(row) for row in db.scalars(query.limit(200))]
+    return normalize_runs(db, list(db.scalars(query.limit(200))))
 
 
 @router.post("", status_code=201)
 def add(body: RunEntry, db: Db, operator: Technician):
-    return normalize_run(record_run(db, body, operator.username))
+    return record_run(db, body, operator.username)

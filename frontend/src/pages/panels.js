@@ -4,14 +4,27 @@ import {rankReport} from '../components/rankReport.js';
 import {formData, handle, inlineError} from '../form.js';
 import {esc} from '../format.js';
 import {client, member} from '../session.js';
-import {panelStates} from '../types.js';
+import {panelStates, shifts} from '../types.js';
+
+function heldTable(held, catalog, seriesId) {
+  const byId = new Map(catalog.map(row => [row.id, row]));
+  return `<div class="ledger held-readings"><h3>卡住的读数</h3>
+    <table class="manifest"><thead><tr><th scope="col">回放编号</th><th scope="col">拍摄班次</th>
+      <th scope="col">量程</th><th scope="col">项目</th><th scope="col">原读数</th></tr></thead>
+      <tbody>${held.map(row => `<tr><th scope="row">${esc(row.run_ref)}</th>
+        <td>${esc(row.day)} ${esc(shifts[row.shift])}</td><td>${esc(row.range_label)}</td>
+        <td>${esc(row.measure_code)} ${esc(byId.get(row.measure_id)?.label || row.measure_label || '')}</td>
+        <td>${esc(String(row.raw))} ${esc(byId.get(row.measure_id)?.unit || row.unit || '')}</td></tr>`).join('')}</tbody></table>
+    <p class="sub"><a href="#ranges?series=${seriesId}">去补齐换算表</a>，补齐后自动重新开跑。</p></div>`;
+}
 
 function rankings(active, catalog, role) {
   if (!active) return note('候选尚未创建。记录岗可在右侧提交。');
   return `<article class="rank-sheet" data-panel="${active.id}">
     <header><div><p class="code">${esc(active.reference)}</p><h2>${esc(active.title)}</h2></div>${label(panelStates[active.state], active.state)}</header>
-    <p>采样截止 ${esc(active.cutoff_day)} · 自选预算 ${active.budget} 项</p>
+    <p>采样截止 ${esc(active.cutoff_day)} · 自选预算 ${active.budget} 项${active.range_version ? ` · 换算表 ${esc(active.range_version)}` : ''}</p>
     <p>${esc(active.explanation || '正在按日期留组计算。')}</p>
+    ${active.state === 'held' && active.held.length ? heldTable(active.held, catalog, active.series_id) : ''}
     ${active.metrics ? rankReport(active.metrics) : ''}
     ${active.items.length ? `<div class="ledger">${compactTable(active.items,catalog)}</div>` : ''}
     ${active.state === 'trial' && role === 'supervisor' ? `<form id="issue-form">

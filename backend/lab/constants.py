@@ -14,6 +14,7 @@ class Shift(StrEnum):
 
 class PanelState(StrEnum):
     QUEUED = "queued"
+    HELD = "held"
     TRIAL = "trial"
     REJECTED = "rejected"
     ISSUED = "issued"
@@ -24,3 +25,4 @@ class TrialState(StrEnum):
     RECORDED = "recorded"
     APPROVED = "approved"
     RETURNED = "returned"
+

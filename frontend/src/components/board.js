@@ -9,7 +9,7 @@ export function seriesOptions(series, selected) {
   return series.map(row => `<option value="${row.id}" ${row.id === selected ? 'selected' : ''}>${esc(row.code)} · ${esc(row.label)}</option>`).join('');
 }
 
-const panels = [['catalog','巡测项目'], ['runs','班次记录'], ['panel','影子面板'], ['trials','双班试行']];
+const panels = [['catalog','巡测项目'], ['ranges','量程换算'], ['runs','班次记录'], ['panel','影子面板'], ['trials','双班试行']];
 
 export const body = (active, profile) => `<header class="top">
  <a class="identity" href="#catalog">云峡<span>索道</span></a>

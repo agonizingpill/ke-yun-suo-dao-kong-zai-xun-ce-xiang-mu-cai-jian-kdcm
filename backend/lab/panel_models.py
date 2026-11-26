@@ -20,6 +20,11 @@ class Panel(Base):
     issued_by: Mapped[str | None] = mapped_column(String(32))
     explanation: Mapped[str | None] = mapped_column(String(300))
     metrics: Mapped[dict | None] = mapped_column(JSON)
+    # Snapshot of the conversion table used by this fit, so an issued panel can
+    # always be traced back to the ranges its numbers were fitted on.
+    range_table_id: Mapped[int | None] = mapped_column(ForeignKey("range_tables.id"))
+    range_version: Mapped[str | None] = mapped_column(String(64))
+    held: Mapped[list | None] = mapped_column(JSON)
     items: Mapped[list["PanelItem"]] = relationship(lazy="selectin", cascade="all, delete-orphan")
 
 

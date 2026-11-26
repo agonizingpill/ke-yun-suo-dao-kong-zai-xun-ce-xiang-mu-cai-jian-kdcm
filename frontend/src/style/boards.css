@@ -47,7 +47,7 @@ button,input,select { font:inherit; }
 .manifest tbody tr:nth-child(even) { background:var(--surface); }
 .label { display:inline-block; padding:0.1rem 0.42rem; background:var(--surface); border:1px solid var(--border);
   font-size:0.76rem; font-weight:650; white-space:nowrap; }
-.label.locked,.label.rejected,.label.returned { background:oklch(0.9 0.071 53); color:var(--warning); }
+.label.locked,.label.rejected,.label.returned,.label.held { background:oklch(0.9 0.071 53); color:var(--warning); }
 .label.kept,.label.approved,.label.issued { background:var(--amber); }
 .label.trial,.label.recorded { background:oklch(0.91 0.1 87); }
 .code { font:700 1.08rem var(--heading); letter-spacing:0.1em; }
@@ -96,3 +96,14 @@ button,input,select { font:inherit; }
   .panel-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion:reduce) { #messages .strip { animation:none; } }
+.ranking-layout.two { grid-template-columns:minmax(0,2.15fr) minmax(13rem,0.96fr); }
+.rank-sheet + .rank-sheet { margin-top:0.9rem; }
+.rank-sheet header .label { align-self:start; }
+.held-readings { border-left:4px solid var(--warning); padding-left:0.5rem; }
+.held-readings h3 { font-size:1.05rem; margin:0.2rem 0 0.4rem; }
+.activate-row { display:flex; align-items:center; gap:0.7rem; justify-content:space-between;
+  border-top:1px solid var(--border); padding:0.5rem 0; flex-wrap:wrap; }
+.activate-row div { display:grid; gap:0.1rem; min-width:0; }
+.activate-row small { color:var(--muted); }
+.activate-row .form-error { flex-basis:100%; }
+@media (max-width:1279px) { .ranking-layout.two { grid-template-columns:minmax(0,1fr); } }

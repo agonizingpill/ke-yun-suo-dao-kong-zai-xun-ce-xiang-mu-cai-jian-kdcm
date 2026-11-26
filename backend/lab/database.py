@@ -20,6 +20,6 @@ def session_dependency() -> Iterator[Session]:
 
 
 def initialize():
-    from . import catalog_models, identity_models, panel_models, run_models, trial_models
+    from . import catalog_models, identity_models, panel_models, range_models, run_models, trial_models
 
     Base.metadata.create_all(engine)

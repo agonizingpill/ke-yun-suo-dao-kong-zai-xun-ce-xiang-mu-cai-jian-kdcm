@@ -3,12 +3,18 @@ import {measureInputs, selectedMarks} from '../components/marks.js';
 import {formData, handle, inlineError} from '../form.js';
 import {esc} from '../format.js';
 import {client, member} from '../session.js';
-import {shifts} from '../types.js';
+import {baseRange, shifts} from '../types.js';
+
+function rangeCell(row) {
+  if (!row.range_label || row.range_label === baseRange) return `<span class="sub">${esc(baseRange)}</span>`;
+  return `${esc(row.range_label)}${row.range_missing ? ` ${label(`缺 ${row.range_missing} 项规则`,'rejected')}` : ''}`;
+}
 
 function rows(runs, series) {
   return runs.map(row => `<tr><th scope="row">${esc(row.ref)}</th><td>${esc(row.day)}</td>
     <td>${esc(shifts[row.shift])}</td><td>${esc(series.find(s => s.id === row.series_id)?.code)}</td>
-    <td>${row.marks.length}</td><td>${row.camera_review ? label('需人工复看','locked') : label('无需复看','omitted')}</td></tr>`).join('');
+    <td>${rangeCell(row)}</td><td>${row.marks.length}</td>
+    <td>${row.camera_review ? label('需人工复看','locked') : label('无需复看','omitted')}</td></tr>`).join('');
 }
 
 export async function runsPage(root, ctx) {
@@ -20,7 +26,7 @@ export async function runsPage(root, ctx) {
         <label class="filter">切换值班<select id="shift-filter"><option value="">全部值班</option>
           ${Object.entries(shifts).map(([key,name]) => `<option value="${key}" ${key === filter ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
         <table class="manifest"><thead><tr><th scope="col">回放编号</th><th scope="col">日期</th>
-          <th scope="col">班次</th><th scope="col">车型</th><th scope="col">项目数</th><th scope="col">人工标签</th></tr></thead>
+          <th scope="col">班次</th><th scope="col">车型</th><th scope="col">拍摄量程</th><th scope="col">项目数</th><th scope="col">人工标签</th></tr></thead>
           <tbody>${rows(runs.slice(0,24), data.series)}</tbody></table>
         ${runs.length ? `<p class="sub">显示 ${Math.min(runs.length,24)} 笔，当前班次共 ${runs.length} 笔。</p>` : note('没有该班次的记录。')}
       </section>

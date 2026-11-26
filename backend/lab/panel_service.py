@@ -11,8 +11,8 @@ from .catalog import require_series
 from .catalog_models import Measure
 from .constants import PanelState, Shift, TrialState
 from .panel_models import Panel, PanelItem
-from .rfe_ranker import InadequateSample, fit_optional
-from .run_models import WatchRun
+from .range_service import prepare_samples, runs_for_cutoff, series_context, table_label
+from .rfe_ranker import COMPACT_TOLERANCE, InadequateSample, fit_samples
 from .settings import QUEUE_KEY, REDIS_URL
 from .trial_models import ShadowTrial
 
@@ -31,8 +31,10 @@ def normalize_panel(row):
     return {"id": row.id, "series_id": row.series_id, "reference": row.reference, "title": row.title,
             "cutoff_day": row.cutoff_day.isoformat(), "budget": row.budget, "state": row.state,
             "requested_by": row.requested_by, "issued_by": row.issued_by, "explanation": row.explanation,
-            "metrics": row.metrics, "items": [{"id": item.measure_id, "selected": item.selected, "rank": item.rank}
-                                              for item in row.items]}
+            "metrics": row.metrics, "range_version": row.range_version,
+            "held": row.held or [],
+            "items": [{"id": item.measure_id, "selected": item.selected, "rank": item.rank}
+                      for item in row.items]}
 
 
 def submit_candidate(db, form, actor):
@@ -59,21 +61,37 @@ def process_pending(db):
         return False
     measures = list(db.scalars(select(Measure).order_by(Measure.id)))
     optional = [item for item in measures if not item.locked]
-    runs = list(db.scalars(select(WatchRun).where(
-        WatchRun.series_id == ticket.series_id, WatchRun.day <= ticket.cutoff_day,
-    ).order_by(WatchRun.day, WatchRun.id)))
+    # Snapshot the active conversion table *before* reading any run.  If a
+    # supervisor switches tables while this fit is running, our context keeps
+    # the version this fit started on.
+    context, table = series_context(db, ticket.series_id)
+    ticket.range_table_id = table.id if table is not None else None
+    ticket.range_version = table_label(table)
+    runs = runs_for_cutoff(db, ticket.series_id, ticket.cutoff_day)
+    samples, stuck = prepare_samples(runs, optional, context)
+    if stuck:
+        ticket.state = PanelState.HELD
+        ticket.held = stuck
+        coverage = sorted({row["measure_code"] for row in stuck})
+        ticket.explanation = (f"有 {len(stuck)} 笔读数落在缺少换算规则的量程（{ '、'.join(coverage) }），"
+                              "候选已挂起，换算表补齐后自动重跑。")
+        record(db, "worker", "hold_" + ticket.state, ticket.reference)
+        db.commit()
+        return True
+    ticket.held = None
     try:
-        ranking, ticket.metrics = fit_optional(runs, optional, ticket.budget)
+        ranking, ticket.metrics = fit_samples(samples, ticket.budget)
     except InadequateSample as exc:
         ticket.state, ticket.explanation = PanelState.REJECTED, str(exc)
     else:
+        ranked = dict(zip([item.id for item in optional], ranking, strict=True))
         for item in measures:
             if item.locked:
                 ticket.items.append(PanelItem(measure_id=item.id, selected=True, rank=None))
             else:
-                keep, rank = ranking[item.id]
+                keep, rank = ranked[item.id]
                 ticket.items.append(PanelItem(measure_id=item.id, selected=keep, rank=rank))
-        if ticket.metrics["full_score"] - ticket.metrics["compact_score"] > 0.15:
+        if ticket.metrics["full_score"] - ticket.metrics["compact_score"] > COMPACT_TOLERANCE:
             ticket.state = PanelState.REJECTED
             ticket.explanation = "自选项精简后，按日期留组平衡准确率下降超过 0.15。"
         else:

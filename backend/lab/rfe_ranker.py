@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from datetime import date
 from hashlib import sha256
 import json
 
@@ -11,10 +13,21 @@ from sklearn.svm import LinearSVC
 
 SEED = 1080
 RFE_MINIMUM_DAYS = 6
+COMPACT_TOLERANCE = 0.15
 
 
 class InadequateSample(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class Sample:
+    """One complete run already converted to the measures' base units."""
+
+    day: date
+    shift: str
+    label: int
+    values: tuple[float, ...]
 
 
 def _selector(budget):
@@ -22,19 +35,22 @@ def _selector(budget):
                n_features_to_select=budget, step=1)
 
 
-def fit_optional(runs, measures, budget):
-    requested = [item.id for item in measures]
-    inputs, labels, groups, shifts = [], [], [], []
-    for run in runs:
-        by_id = {mark.measure_id: mark.value for mark in run.marks}
-        if not set(requested).issubset(by_id):
-            continue
-        inputs.append([by_id[item] for item in requested])
-        labels.append(int(run.camera_review))
-        groups.append(run.day.isoformat())
-        shifts.append(run.shift)
+def fit_samples(samples, budget):
+    """Run grouped RFE over pre-converted samples.
+
+    ``samples`` is a frozen list captured with the range table that was active
+    when the fit started, so a later table switch cannot alter this fit.
+    """
+    inputs = [list(sample.values) for sample in samples]
+    labels = [sample.label for sample in samples]
+    groups = [sample.day.isoformat() for sample in samples]
+    shifts = [sample.shift for sample in samples]
+    if not inputs:
+        raise InadequateSample("需要至少六个日期、早晚两班及两类镜头人工复看标签的全项目记录。")
     if len(set(groups)) < RFE_MINIMUM_DAYS or set(shifts) != {"dawn", "dusk"} or len(set(labels)) != 2:
         raise InadequateSample("需要至少六个日期、早晚两班及两类镜头人工复看标签的全项目记录。")
+    if budget >= len(inputs[0]):
+        raise InadequateSample("自选项预算须少于参与拟合的项目数。")
     x, y, day_groups = np.asarray(inputs), np.asarray(labels), np.asarray(groups)
     folds = []
     for train, held in GroupKFold(n_splits=3).split(x, y, day_groups):
@@ -52,5 +68,6 @@ def fit_optional(runs, measures, budget):
                "compact_score": round(sum(fold["compact"] for fold in folds) / len(folds), 4),
                "full_score": round(sum(fold["full"] for fold in folds) / len(folds), 4),
                "input_sha256": sha256(json.dumps([inputs, labels, groups]).encode()).hexdigest()}
-    return {item: (bool(keep), int(rank)) for item, keep, rank in
-            zip(requested, result.support_, result.ranking_, strict=True)}, metrics
+    ranking = [(bool(keep), int(rank)) for keep, rank in
+               zip(result.support_, result.ranking_, strict=True)]
+    return ranking, metrics
